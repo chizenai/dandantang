@@ -575,22 +575,25 @@
         .difficulty-btn {
             padding: 15px 30px;
             font-size: 1rem;
-            border: 2px solid rgba(255,255,255,0.3);
+            border: 2px solid #ddd;
             border-radius: 10px;
-            background: rgba(255,255,255,0.1);
-            color: white;
+            background: white;
+            color: #333;
             cursor: pointer;
             transition: all 0.3s;
+            font-weight: 500;
         }
 
         .difficulty-btn:hover {
-            background: rgba(255,255,255,0.2);
+            background: #f5f5f5;
             transform: translateX(5px);
+            border-color: #ccc;
         }
 
         .difficulty-btn.selected {
             border-color: #FFD700;
-            background: rgba(255,215,0,0.3);
+            background: #FFF8DC;
+            box-shadow: 0 0 10px rgba(255,215,0,0.5);
         }
 
         /* 设置面板 */
@@ -945,6 +948,7 @@
                 this.difficulty = 'easy'; // easy, medium, hard
                 this.currentTurn = 'player'; // player, ai
                 this.turnCount = 0;
+                this.hasFiredThisTurn = false; // 标记当前回合是否已发射
                 
                 // 输入控制
                 this.angle = 45;
@@ -1205,6 +1209,7 @@
                 this.state = 'playing';
                 this.currentTurn = 'player';
                 this.turnCount = 1;
+                this.hasFiredThisTurn = false;
                 this.projectiles = [];
                 this.particles = [];
                 this.damageNumbers = [];
@@ -1374,6 +1379,9 @@
                 if (this.currentTurn !== 'player' || this.state !== 'playing') return;
                 if (this.projectiles.length > 0) return;
                 if (this.player.frozen > 0) return;
+                
+                // 标记本回合已发射
+                this.hasFiredThisTurn = true;
                 
                 const weapon = CONFIG.WEAPONS[this.selectedWeapon];
                 const character = this.player;
@@ -1952,7 +1960,7 @@
                 }
                 
                 // 检查是否所有炮弹都已落地
-                if (this.projectiles.length === 0 && this.state === 'playing') {
+                if (this.projectiles.length === 0 && this.state === 'playing' && this.hasFiredThisTurn) {
                     // 等待一小段时间再切换回合
                     if (!this.turnSwitchTimer) {
                         this.turnSwitchTimer = setTimeout(() => {
@@ -2246,6 +2254,7 @@
                     // 切换到玩家回合
                     this.currentTurn = 'player';
                     this.turnCount++;
+                    this.hasFiredThisTurn = false; // 重置发射标志
                     this.generateWind();
                     this.updateTurnIndicator();
                     
