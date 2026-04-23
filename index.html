@@ -1216,6 +1216,9 @@
                 this.particles = [];
                 this.damageNumbers = [];
                 
+                // 启用发射按钮
+                document.getElementById('fireBtn').disabled = false;
+                
                 // 更新UI
                 this.updateTurnIndicator();
                 this.updateWindDisplay();
@@ -1785,6 +1788,7 @@
             predictLandingPosition(startX, startY, angle, power, direction, weaponType) {
                 const weapon = CONFIG.WEAPONS[weaponType] || CONFIG.WEAPONS.cannon;
                 const angleRad = (angle * Math.PI) / 180;
+                const radius = weapon.radius;
                 
                 let vx = Math.cos(angleRad) * power * 0.2 * weapon.speed * direction;
                 let vy = -Math.sin(angleRad) * power * 0.2 * weapon.speed;
@@ -1806,7 +1810,7 @@
                     }
                     
                     const terrainX = Math.floor(Math.max(0, Math.min(this.canvas.width - 1, x)));
-                    if (y >= this.terrain[terrainX]) {
+                    if (y >= this.terrain[terrainX] - radius) {
                         return { x, y, outOfBounds: false };
                     }
                 }
