@@ -1103,7 +1103,9 @@
                 // 发射
                 if (e.key === ' ') {
                     e.preventDefault();
-                    this.fire();
+                    if (!this.hasFiredThisTurn) {
+                        this.fire();
+                    }
                 }
                 
                 // 暂停
@@ -1599,6 +1601,7 @@
              */
             aiFire() {
                 document.getElementById('aiThinking').classList.add('hidden');
+                this.hasFiredThisTurn = true;
                 
                 const target = this.player;
                 const character = this.ai;
@@ -1719,6 +1722,7 @@
              * 简单AI随机发射
              */
             randomAI() {
+                this.hasFiredThisTurn = true;
                 const character = this.ai;
                 const angle = 20 + Math.random() * 50;
                 const power = 30 + Math.random() * 40;
@@ -2231,14 +2235,18 @@
              * 结束回合
              */
             endTurn() {
-                // 更新状态效果持续时间
+                if (this.turnSwitchTimer) {
+                    clearTimeout(this.turnSwitchTimer);
+                    this.turnSwitchTimer = null;
+                }
+                
                 if (this.currentTurn === 'player') {
                     if (this.player.shield > 0) this.player.shield--;
                     if (this.player.invisible > 0) this.player.invisible--;
                     if (this.player.frozen > 0) this.player.frozen--;
                     
-                    // 切换到AI回合
                     this.currentTurn = 'ai';
+                    this.hasFiredThisTurn = false;
                     this.generateWind();
                     this.updateTurnIndicator();
                     
@@ -2252,14 +2260,12 @@
                     if (this.ai.invisible > 0) this.ai.invisible--;
                     if (this.ai.frozen > 0) this.ai.frozen--;
                     
-                    // 切换到玩家回合
                     this.currentTurn = 'player';
                     this.turnCount++;
-                    this.hasFiredThisTurn = false; // 重置发射标志
+                    this.hasFiredThisTurn = false;
                     this.generateWind();
                     this.updateTurnIndicator();
                     
-                    // 重新启用发射按钮
                     document.getElementById('fireBtn').disabled = false;
                 }
             }
