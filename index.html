@@ -1116,8 +1116,8 @@
              * 处理触摸事件
              */
             handleTouch(e) {
-                e.preventDefault();
-                // 可以在这里添加触摸滑动控制角度和力度的逻辑
+                // 预留：可以在这里添加触摸滑动控制角度和力度的逻辑
+                // 注意：不要调用 e.preventDefault()，否则会影响滑块等UI元素的触摸交互
             }
             
             /**
@@ -1379,6 +1379,7 @@
                 if (this.currentTurn !== 'player' || this.state !== 'playing') return;
                 if (this.projectiles.length > 0) return;
                 if (this.player.frozen > 0) return;
+                if (this.hasFiredThisTurn) return; // 本回合已发射过
                 
                 // 标记本回合已发射
                 this.hasFiredThisTurn = true;
