@@ -1755,50 +1755,98 @@
             }
             
             /**
-             * 计算角度（简单物理计算）
+             * 计算角度（真正的物理计算）
              */
             calculateAngle(from, to, useWind) {
                 const dx = (to.x + to.width/2) - (from.x + from.width/2);
                 const dy = (to.y + to.height/2) - (from.y + from.height/3);
                 
-                // 简化计算：使用45度作为基准
                 let angle = 45;
                 
-                // 根据距离调整
-                const distance = Math.abs(dx);
-                if (distance < 200) {
-                    angle = 60;
-                } else if (distance > 500) {
-                    angle = 30;
+                if (dy > 0) {
+                    angle = 50 + Math.min(20, dy / 50);
+                } else if (dy < -50) {
+                    angle = 35 + Math.max(-10, dy / 100);
                 }
                 
-                // 反向发射
-                if (from.facing < 0) {
-                    // angle remains same, just direction is opposite
+                const distance = Math.abs(dx);
+                if (distance < 150) {
+                    angle = 60;
+                } else if (distance > 600) {
+                    angle = 35;
                 }
                 
                 return angle;
             }
             
             /**
-             * 计算力度
+             * 预测炮弹落点（用于AI瞄准）
              */
-            calculatePower(from, to, angle, useWind) {
-                const dx = (to.x + to.width/2) - (from.x + from.width/2);
-                const distance = Math.abs(dx);
+            predictLandingPosition(startX, startY, angle, power, direction, weaponType) {
+                const weapon = CONFIG.WEAPONS[weaponType] || CONFIG.WEAPONS.cannon;
+                const angleRad = (angle * Math.PI) / 180;
                 
-                // 简单的距离-力度映射
-                // 100像素 ~ 30%力度，800像素 ~ 80%力度
-                let power = 30 + (distance / 800) * 50;
+                let vx = Math.cos(angleRad) * power * 0.2 * weapon.speed * direction;
+                let vy = -Math.sin(angleRad) * power * 0.2 * weapon.speed;
                 
-                // 风力补偿
-                if (useWind) {
-                    // 如果风向与发射方向相同，减少力度；相反则增加
-                    const windFactor = (from.facing > 0) ? this.wind : -this.wind;
-                    power -= windFactor * 0.5;
+                let x = startX;
+                let y = startY;
+                
+                for (let i = 0; i < 500; i++) {
+                    vy += CONFIG.GRAVITY;
+                    vx += this.wind * 0.001;
+                    vx *= CONFIG.AIR_RESISTANCE;
+                    vy *= CONFIG.AIR_RESISTANCE;
+                    
+                    x += vx;
+                    y += vy;
+                    
+                    if (x < 0 || x > this.canvas.width) {
+                        return { x, y, outOfBounds: true };
+                    }
+                    
+                    const terrainX = Math.floor(Math.max(0, Math.min(this.canvas.width - 1, x)));
+                    if (y >= this.terrain[terrainX]) {
+                        return { x, y, outOfBounds: false };
+                    }
                 }
                 
-                return Math.max(20, Math.min(100, power));
+                return { x, y, outOfBounds: true };
+            }
+            
+            /**
+             * 计算力度（真正的物理计算 - 使用迭代法找到最佳力度）
+             */
+            calculatePower(from, to, angle, useWind) {
+                const targetX = to.x + to.width/2;
+                const targetY = to.y + to.height/2;
+                const startX = from.x + from.width/2 + (from.facing * 20);
+                const startY = from.y + from.height/3;
+                const direction = from.facing;
+                
+                let bestPower = 50;
+                let bestDistance = Infinity;
+                
+                for (let power = 20; power <= 100; power += 2) {
+                    const landing = this.predictLandingPosition(
+                        startX, startY, angle, power, direction, 'cannon'
+                    );
+                    
+                    if (landing.outOfBounds) continue;
+                    
+                    const dist = Math.abs(landing.x - targetX);
+                    if (dist < bestDistance) {
+                        bestDistance = dist;
+                        bestPower = power;
+                    }
+                }
+                
+                if (useWind && this.wind !== 0) {
+                    const windFactor = direction > 0 ? this.wind : -this.wind;
+                    bestPower -= windFactor * 0.8;
+                }
+                
+                return Math.max(20, Math.min(100, bestPower));
             }
             
             /**
@@ -1940,22 +1988,22 @@
                         continue;
                     }
                     
-                    // 地形碰撞
-                    const terrainX = Math.floor(Math.max(0, Math.min(this.canvas.width - 1, proj.x)));
-                    if (proj.y >= this.terrain[terrainX] - proj.radius) {
+                    // 角色碰撞（优先检测，避免炮弹先碰地形导致检测不到角色）
+                    const target = proj.owner === 'player' ? this.ai : this.player;
+                    if (this.checkCircleRectCollision(
+                        proj.x, proj.y, proj.radius,
+                        target.x, target.y, target.width, target.height
+                    )) {
                         hit = true;
-                        this.handleExplosion(proj, terrainX, this.terrain[terrainX]);
+                        this.handleCharacterHit(proj, target);
                     }
                     
-                    // 角色碰撞
+                    // 地形碰撞（只有当没有击中角色时才检测地形）
                     if (!hit) {
-                        const target = proj.owner === 'player' ? this.ai : this.player;
-                        if (this.checkCircleRectCollision(
-                            proj.x, proj.y, proj.radius,
-                            target.x, target.y, target.width, target.height
-                        )) {
+                        const terrainX = Math.floor(Math.max(0, Math.min(this.canvas.width - 1, proj.x)));
+                        if (proj.y >= this.terrain[terrainX] - proj.radius) {
                             hit = true;
-                            this.handleCharacterHit(proj, target);
+                            this.handleExplosion(proj, terrainX, this.terrain[terrainX]);
                         }
                     }
                     
